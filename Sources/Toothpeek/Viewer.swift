@@ -63,8 +63,8 @@ final class Viewer: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     /// Brings the window to the front where it was left. Under `anchor` (the menu bar icon) the first time,
-    /// or when the screen it was on is gone.
-    func show(under anchor: NSRect?) {
+    /// when the screen it was on is gone, or with `recall`. Not pinned, it follows the screen of the clicked icon.
+    func show(under anchor: NSRect?, recall: Bool = false) {
         if window == nil {
             let window = NSWindow(
                 contentRect: NSRect(origin: .zero, size: Self.defaultSize),
@@ -80,7 +80,14 @@ final class Viewer: NSObject, ObservableObject, NSWindowDelegate {
             if !saved { place(under: anchor) }
         }
         guard let window else { return }
-        if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(window.frame) }) { place(under: anchor) }
+        // Move before activating: activating a window on another screen or desktop takes the user there.
+        let lost = !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(window.frame) })
+        let elsewhere = pin == .off && screen(of: anchor).map { $0 != window.screen } ?? false
+        if recall || lost {
+            place(under: anchor)
+        } else if elsewhere {
+            place(under: anchor, frameSize: window.frame.size)
+        }
         applyPin()
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -89,10 +96,7 @@ final class Viewer: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     /// Default size, just under the menu bar icon: for a window lost on another screen.
-    func recall(under anchor: NSRect?) {
-        show(under: anchor)
-        place(under: anchor)
-    }
+    func recall(under anchor: NSRect?) { show(under: anchor, recall: true) }
 
     /// Settings replace the camera in this window, which cannot be resized meanwhile (the form has a fixed width).
     /// A window too small for the form grows, keeping its top-left corner, and gets its frame back on Save or Cancel.
@@ -123,12 +127,17 @@ final class Viewer: NSObject, ObservableObject, NSWindowDelegate {
         window?.setFrame(frame, display: true, animate: true)
     }
 
-    private func place(under anchor: NSRect?) {
+    private func screen(of anchor: NSRect?) -> NSScreen? {
+        NSScreen.screens.first(where: { anchor.map($0.frame.intersects) ?? false })
+    }
+
+    /// Default size unless `frameSize` is given.
+    private func place(under anchor: NSRect?, frameSize: NSSize? = nil) {
         guard let window, !window.styleMask.contains(.fullScreen),
-              let screen = NSScreen.screens.first(where: { anchor.map($0.frame.intersects) ?? false }) ?? NSScreen.main
+              let screen = screen(of: anchor) ?? NSScreen.main
         else { return }
         let area = screen.visibleFrame
-        let size = window.frameRect(forContentRect: NSRect(origin: .zero, size: Self.defaultSize)).size
+        let size = frameSize ?? window.frameRect(forContentRect: NSRect(origin: .zero, size: Self.defaultSize)).size
         let x = min(max((anchor?.midX ?? area.midX) - size.width / 2, area.minX), area.maxX - size.width)
         window.setFrame(NSRect(x: x, y: area.maxY - size.height, width: size.width, height: size.height), display: true)
     }
@@ -149,7 +158,12 @@ final class Viewer: NSObject, ObservableObject, NSWindowDelegate {
         guard let window, !window.styleMask.contains(.fullScreen) else { return }
         window.level = pin == .off ? .normal : .floating
         // All desktops: follow every Space and float over other apps' full-screen windows.
-        window.collectionBehavior = pin == .everywhere ? [.canJoinAllSpaces, .fullScreenAuxiliary] : [.fullScreenPrimary]
+        // Not pinned: showing it brings it to the current desktop instead of switching to its own.
+        window.collectionBehavior = switch pin {
+        case .everywhere: [.canJoinAllSpaces, .fullScreenAuxiliary]
+        case .here: [.fullScreenPrimary]
+        case .off: [.fullScreenPrimary, .moveToActiveSpace]
+        }
     }
 }
 

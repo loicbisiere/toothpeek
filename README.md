@@ -15,7 +15,7 @@ Toothpeek is an independent project, not affiliated with or endorsed by Bambu La
 ## Features
 
 - **Live camera** in a window you can resize, make full screen, and pin above other windows on its desktop or on all desktops. Hover the image for a magnifier.
-- **Menu bar icon** whose color follows the printer state. Click it to show the camera window, double-click it to bring the window back under the icon (handy when it is lost on another screen), right-click it for the menu.
+- **Menu bar icon** whose color follows the printer state. Click it to show the camera window (an unpinned window comes to the screen and desktop you are on), double-click it to bring the window back under the icon (handy when it is lost on another screen), right-click it for the menu.
 - **Print progress**: state, percent, time left, estimated end, layer, temperatures, fans, AMS spools.
 - **macOS notifications** when a print starts, pauses, resumes, is canceled, fails or finishes (with a camera snapshot), and when the printer goes online or offline.
 - **Light background monitoring**: status only (MQTT, a few KB). No video is pulled while no window is open.
